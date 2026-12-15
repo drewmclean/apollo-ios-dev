@@ -243,17 +243,21 @@ public final class GraphQLObjectType: GraphQLCompositeType, GraphQLInterfaceImpl
   
   public private(set) var keyFields: [String]!
 
+  public private(set) var uniqueKeyGroup: String?
+
   /// Initializer to be used for creating mock objects in tests only.
   init(
     name: GraphQLName,
     documentation: String?,
     fields: [String: GraphQLField],
     interfaces: [GraphQLInterfaceType],
-    keyFields: [String]
+    keyFields: [String],
+    uniqueKeyGroup: String? = nil
   ) {
     self.fields = fields
     self.interfaces = interfaces
     self.keyFields = keyFields
+    self.uniqueKeyGroup = uniqueKeyGroup
     super.init(name: name, documentation: documentation)
   }
 
@@ -265,6 +269,7 @@ public final class GraphQLObjectType: GraphQLCompositeType, GraphQLInterfaceImpl
     self.fields = try! bridge.invokeMethod("getFields", on: jsValue)
     self.interfaces = try! bridge.invokeMethod("getInterfaces", on: jsValue)
     self.keyFields = jsValue["_apolloKeyFields"]
+    self.uniqueKeyGroup = jsValue["_apolloUniqueKeyGroup"]
   }
 
   public override var debugDescription: String {
@@ -282,6 +287,8 @@ public final class GraphQLInterfaceType: GraphQLAbstractType, GraphQLInterfaceIm
   public private(set) var interfaces: [GraphQLInterfaceType]!
   
   public private(set) var keyFields: [String]!
+
+  public private(set) var uniqueKeyGroup: String?
   
   public private(set) var implementingObjects: [GraphQLObjectType]!
 
@@ -292,11 +299,13 @@ public final class GraphQLInterfaceType: GraphQLAbstractType, GraphQLInterfaceIm
     fields: [String: GraphQLField],
     interfaces: [GraphQLInterfaceType],
     keyFields: [String],
+    uniqueKeyGroup: String? = nil,
     implementingObjects: [GraphQLObjectType]
   ) {
     self.fields = fields
     self.interfaces = interfaces
     self.keyFields = keyFields
+    self.uniqueKeyGroup = uniqueKeyGroup
     self.implementingObjects = implementingObjects
     super.init(name: name, documentation: documentation)
   }
@@ -309,6 +318,7 @@ public final class GraphQLInterfaceType: GraphQLAbstractType, GraphQLInterfaceIm
     self.fields = try! bridge.invokeMethod("getFields", on: jsValue)
     self.interfaces = try! bridge.invokeMethod("getInterfaces", on: jsValue)
     self.keyFields = jsValue["_apolloKeyFields"]
+    self.uniqueKeyGroup = jsValue["_apolloUniqueKeyGroup"]
     self.implementingObjects = jsValue["_implementingObjects"].isUndefined ? [] :  Array<GraphQLObjectType>.fromJSValue(jsValue["_implementingObjects"], bridge: bridge)
   }
 

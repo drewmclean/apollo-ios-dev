@@ -59,7 +59,9 @@ extension SchemaMetadata {
   ///   or the type does not have `keyFields`, check if the inferred interface for the type has
   ///   `keyFields`.
   ///   3c. If `keyFields` are found, resolve the cache key by escaping and joining the values of
-  ///   the `keyFields` on the object. Return the resolved cache key.
+  ///   the `keyFields` on the object. Prefix it with the `uniqueKeyGroup` of the type the
+  ///   `keyFields` came from, or the object's typename if it has none. Return the resolved
+  ///   cache key.
   /// 4. If a cache key is not resolved programmatically or using `keyFields`, return `nil`.
   ///
   /// - Parameter object: A ``JSONObject`` dictionary representing an object in a GraphQL response.
@@ -81,7 +83,17 @@ extension SchemaMetadata {
       return "\(info.uniqueKeyGroup ?? type.typename):\(info.id)"
     }
     
-    guard let keyFields = type.keyFields ?? implementedInterface?.keyFields else { return nil }
+    let keyFields: [String]
+    let uniqueKeyGroup: String?
+    if let typeKeyFields = type.keyFields {
+      keyFields = typeKeyFields
+      uniqueKeyGroup = type.uniqueKeyGroup
+    } else if let interfaceKeyFields = implementedInterface?.keyFields {
+      keyFields = interfaceKeyFields
+      uniqueKeyGroup = implementedInterface?.uniqueKeyGroup
+    } else {
+      return nil
+    }
     
     let idValues = try? keyFields.map {
       guard let keyFieldValue = object[$0] else {
@@ -95,6 +107,6 @@ extension SchemaMetadata {
     }
     
     guard let id = idValues?.joined(separator: "+") else { return nil }
-    return "\(type.typename):\(id)"
+    return "\(uniqueKeyGroup ?? type.typename):\(id)"
   }
 }

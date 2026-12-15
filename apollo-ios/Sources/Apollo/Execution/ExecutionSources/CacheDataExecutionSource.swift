@@ -69,7 +69,7 @@ struct CacheDataExecutionSource: GraphQLExecutionSource {
     let depth = listDepth(of: info.field.type)
 
     guard depth <= 1,
-          let returnTypename = typename(for: info.field),
+          let keyPrefix = cacheKeyPrefix(for: info.field),
           let fieldPolicyResult = resolveProgrammaticFieldPolicy(with: info, listDepth: depth) ??
             FieldPolicyDirectiveEvaluator(field: info.field, variables: info.parentInfo.variables)?.resolveFieldPolicy()
     else {
@@ -78,11 +78,11 @@ struct CacheDataExecutionSource: GraphQLExecutionSource {
 
     switch (fieldPolicyResult, depth) {
     case (.single(let key), 0):
-      return CacheReference(formatCacheKey(withInfo: key, andTypename: returnTypename))
+      return CacheReference(formatCacheKey(withInfo: key, andTypename: keyPrefix))
 
     case (.list(let keys), 1):
       return keys.map {
-        CacheReference(formatCacheKey(withInfo: $0, andTypename: returnTypename))
+        CacheReference(formatCacheKey(withInfo: $0, andTypename: keyPrefix))
       } as [JSONValue] as JSONValue
 
     default:
@@ -127,12 +127,18 @@ struct CacheDataExecutionSource: GraphQLExecutionSource {
     }
   }
 
-  private func typename(for field: Selection.Field) -> String? {
-    switch field.type.namedType {
-    case .object(let selectionSetType):
-      return selectionSetType.__parentType.__typename
-    default:
+  private func cacheKeyPrefix(for field: Selection.Field) -> String? {
+    guard case .object(let selectionSetType) = field.type.namedType else {
       return nil
+    }
+
+    switch selectionSetType.__parentType {
+    case let object as Object:
+      return object.uniqueKeyGroup ?? object.typename
+    case let interface as Interface:
+      return interface.uniqueKeyGroup ?? interface.name
+    case let parentType:
+      return parentType.__typename
     }
   }
 

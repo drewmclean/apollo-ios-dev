@@ -278,5 +278,63 @@ class CacheKeyResolutionTests: XCTestCase {
 
     expect(actual).to(equal("Cat:10"))
   }
-  
+
+  // MARK: - Unique Key Group
+
+  func test__schemaConfiguration__givenKeyFieldsWithUniqueKeyGroup_shouldReturnKeyInUniqueKeyGroup() {
+    let Animal = Interface(name: "Animal", keyFields: ["id"], implementingObjects: ["Dog"], uniqueKeyGroup: "Animal")
+    let Dog = Object(typename: "Dog", implementedInterfaces: [Animal], keyFields: ["id"], uniqueKeyGroup: "Animal")
+
+    MockSchemaMetadata.stub_objectTypeForTypeName({ _ in Dog })
+
+    let object: JSONObject = [
+      "__typename": "Dog",
+      "id": "10",
+    ]
+
+    let objectDict = NetworkResponseExecutionSource().opaqueObjectDataWrapper(for: object)
+    let actual = MockSchemaMetadata.cacheKey(for: objectDict)
+
+    expect(actual).to(equal("Animal:10"))
+  }
+
+  func test__schemaConfiguration__givenUnknownType_inferredInterfaceWithUniqueKeyGroup_shouldReturnKeyInUniqueKeyGroup() {
+    let Animal = Interface(name: "Animal", keyFields: ["id"], implementingObjects: ["Dog"], uniqueKeyGroup: "Animal")
+
+    MockSchemaMetadata.stub_objectTypeForTypeName({ _ in nil })
+
+    let object: JSONObject = [
+      "__typename": "Cat",
+      "id": "10",
+    ]
+
+    let objectDict = NetworkResponseExecutionSource().opaqueObjectDataWrapper(for: object)
+    let actual = MockSchemaMetadata.cacheKey(
+      for: objectDict,
+      inferredToImplementInterface: Animal
+    )
+
+    expect(actual).to(equal("Animal:10"))
+  }
+
+  func test__schemaConfiguration__givenKeyFieldsWithUniqueKeyGroup_andCacheKeyInfo_shouldReturnCacheKeyInfoKey() {
+    let Animal = Interface(name: "Animal", keyFields: ["id"], implementingObjects: ["Dog"], uniqueKeyGroup: "Animal")
+    let Dog = Object(typename: "Dog", implementedInterfaces: [Animal], keyFields: ["id"], uniqueKeyGroup: "Animal")
+
+    MockSchemaMetadata.stub_objectTypeForTypeName({ _ in Dog })
+    MockSchemaMetadata.stub_cacheKeyInfoForType_Object({ (_, _) in
+      .init(id: "beagle")
+    })
+
+    let object: JSONObject = [
+      "__typename": "Dog",
+      "id": "10",
+    ]
+
+    let objectDict = NetworkResponseExecutionSource().opaqueObjectDataWrapper(for: object)
+    let actual = MockSchemaMetadata.cacheKey(for: objectDict)
+
+    expect(actual).to(equal("Dog:beagle"))
+  }
+
 }

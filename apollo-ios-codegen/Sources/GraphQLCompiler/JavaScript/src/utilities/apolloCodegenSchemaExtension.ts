@@ -1,4 +1,4 @@
-import { DirectiveDefinitionNode, DocumentNode, Kind, concatAST, GraphQLString } from "graphql";
+import { DirectiveDefinitionNode, DocumentNode, Kind, concatAST, GraphQLBoolean, GraphQLString } from "graphql";
 import { nameNode, nonNullNode, stringNode, typeNode } from "./nodeHelpers";
 
 export const directive_apollo_client_ios_localCacheMutation: DirectiveDefinitionNode = {
@@ -19,6 +19,13 @@ export const directive_typePolicy: DirectiveDefinitionNode = {
       description: stringNode("A selection set containing fields used to compute the cache key of an object. Referenced fields must have non-nullable scalar types. Order is important."),
       name: nameNode("keyFields"),
       type: nonNullNode(typeNode(GraphQLString))
+    },
+    {
+      kind: Kind.INPUT_VALUE_DEFINITION,
+      description: stringNode("Only valid on interfaces. When true, objects implementing the interface are cache keyed by the interface's name instead of their own type name."),
+      name: nameNode("keyByInterface"),
+      type: typeNode(GraphQLBoolean),
+      defaultValue: { kind: Kind.BOOLEAN, value: false }
     }
   ],
   repeatable: false,

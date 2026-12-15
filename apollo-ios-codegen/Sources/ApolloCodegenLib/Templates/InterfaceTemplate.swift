@@ -21,8 +21,17 @@ struct InterfaceTemplate: TemplateRenderer {
     \(config.nonisolatedModifier)static let \(graphqlInterface.render(as: .typename())) = \(TemplateConstants.ApolloAPITargetName).Interface(
       name: "\(graphqlInterface.name.schemaName)",
       keyFields: \(KeyFieldsTemplate()),
-      implementingObjects: \(ImplementingObjectsTemplate())
+      implementingObjects: \(ImplementingObjectsTemplate())\(UniqueKeyGroupTemplate())
     )
+    """
+  }
+
+  private func UniqueKeyGroupTemplate() -> TemplateString {
+    guard let uniqueKeyGroup = graphqlInterface.uniqueKeyGroup else { return "" }
+
+    return """
+    ,
+    uniqueKeyGroup: "\(uniqueKeyGroup)"
     """
   }
   

@@ -197,6 +197,8 @@ public enum SchemaConfiguration: ApolloAPI.SchemaConfiguration {
 }
 ```
 
+To group every type implementing an interface by its `@typePolicy` key fields instead, use [`keyByInterface`](./cache-key-resolution#keying-implementing-types-by-interface).
+
 ## Caveats and limitations
 
 Programmatic cache key resolution has a few notable quirks and limitations you should be aware of while implementing your cache key resolution function:

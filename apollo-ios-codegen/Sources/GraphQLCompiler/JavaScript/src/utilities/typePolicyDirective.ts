@@ -15,6 +15,7 @@ import {
 import { directive_typePolicy } from "./apolloCodegenSchemaExtension";
 
 const directiveName = directive_typePolicy.name.value;
+const keyByInterfaceArgumentName = "keyByInterface";
 
 type TypePolicyDirectiveResult = {
   directive: DirectiveNode;
@@ -27,17 +28,50 @@ function matchDirectiveArguments(
 ): boolean {
   return (
     (first.arguments ?? [])
+      .filter((node) => node.name.value !== keyByInterfaceArgumentName)
       .map((node) =>
         JSON.stringify([node.name.value, valueFromASTUntyped(node.value)])
       )
       .sort()
       .toString() ===
     (second.arguments ?? [])
+      .filter((node) => node.name.value !== keyByInterfaceArgumentName)
       .map((node) =>
         JSON.stringify([node.name.value, valueFromASTUntyped(node.value)])
       )
       .sort()
       .toString()
+  );
+}
+
+function uniqueKeyGroupOf(
+  result: TypePolicyDirectiveResult
+): string | undefined {
+  const { directive, source } = result;
+  const argument = directive.arguments?.find(
+    (node) => node.name.value === keyByInterfaceArgumentName
+  );
+  if (!argument || valueFromASTUntyped(argument.value) !== true) {
+    return undefined;
+  }
+
+  if (!isInterfaceType(source)) {
+    throw new GraphQLError(
+      `The "${keyByInterfaceArgumentName}" argument of @typePolicy is only valid on an interface, but was used on object "${source.name}".`,
+      { nodes: directive }
+    );
+  }
+
+  return source.name;
+}
+
+function matchTypePolicies(
+  first: TypePolicyDirectiveResult,
+  second: TypePolicyDirectiveResult
+): boolean {
+  return (
+    matchDirectiveArguments(first.directive, second.directive) &&
+    uniqueKeyGroupOf(first) === uniqueKeyGroupOf(second)
   );
 }
 
@@ -72,7 +106,7 @@ function typePolicyDirectiveFor(
 
       if (!result) {
         result = found;
-      } else if (!matchDirectiveArguments(result.directive, found.directive)) {
+      } else if (!matchTypePolicies(result, found)) {
         if (result.source === type) {
           throw new GraphQLError(
             `Type "${type.name}" has a @typePolicy directive which conflicts with the @typePolicy directive on interface "${found.source.name}".`,
@@ -164,6 +198,13 @@ export function keyFieldsFor(type: GraphQLCompositeType): string[] {
   return fields;
 }
 
+export function uniqueKeyGroupFor(
+  type: GraphQLCompositeType
+): string | undefined {
+  const result = typePolicyDirectiveFor(type);
+  return result ? uniqueKeyGroupOf(result) : undefined;
+}
+
 export function addTypePolicyDirectivesToSchema(schema: GraphQLSchema) {
   const types = schema.getTypeMap();
 
@@ -172,6 +213,7 @@ export function addTypePolicyDirectivesToSchema(schema: GraphQLSchema) {
 
     if (type instanceof GraphQLObjectType || type instanceof GraphQLInterfaceType) {
       (type as any)._apolloKeyFields = keyFieldsFor(type);
+      (type as any)._apolloUniqueKeyGroup = uniqueKeyGroupFor(type);
     }
   }
 }

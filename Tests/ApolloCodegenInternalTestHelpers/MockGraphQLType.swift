@@ -21,6 +21,7 @@ public extension GraphQLObjectType {
     interfaces: [GraphQLInterfaceType] = [],
     fields: [String: GraphQLField] = [:],
     keyFields: [String] = [],
+    uniqueKeyGroup: String? = nil,
     documentation: String? = nil
   ) -> GraphQLObjectType {
     GraphQLObjectType(
@@ -28,7 +29,8 @@ public extension GraphQLObjectType {
       documentation: documentation,
       fields: fields,
       interfaces: interfaces,
-      keyFields: keyFields
+      keyFields: keyFields,
+      uniqueKeyGroup: uniqueKeyGroup
     )
   }
 }
@@ -38,6 +40,7 @@ public extension GraphQLInterfaceType {
     _ name: String = "",
     fields: [String: GraphQLField] = [:],
     keyFields: [String] = [],
+    uniqueKeyGroup: String? = nil,
     interfaces: [GraphQLInterfaceType] = [],
     implementingObjects: [GraphQLObjectType] = [],
     documentation: String? = nil
@@ -48,6 +51,7 @@ public extension GraphQLInterfaceType {
       fields: fields,
       interfaces: interfaces,
       keyFields: keyFields,
+      uniqueKeyGroup: uniqueKeyGroup,
       implementingObjects: implementingObjects
     )
   }

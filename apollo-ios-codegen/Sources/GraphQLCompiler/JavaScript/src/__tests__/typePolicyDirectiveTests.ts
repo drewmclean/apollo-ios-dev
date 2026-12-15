@@ -8,7 +8,14 @@ import { loadSchemaFromSources } from "..";
 
 type ObjectWithMeta = GraphQLNamedType & {
   _apolloKeyFields: string[];
+  _apolloUniqueKeyGroup?: string;
 };
+
+function loadSchema(schemaSDL: string): GraphQLSchema {
+  return loadSchemaFromSources([
+    new Source(schemaSDL, "Test Schema", { line: 1, column: 1 }),
+  ]);
+}
 
 describe("given SDL without typePolicy", () => {
   const schemaSDL: string = `
@@ -97,6 +104,127 @@ describe("given SDL with valid typePolicy", () => {
       const iface = schema.getTypeMap()["Animal"] as ObjectWithMeta;
       expect(iface._apolloKeyFields).toHaveLength(1);
       expect(iface._apolloKeyFields).toContain("id");
+    });
+
+    it("should not set _apolloUniqueKeyGroup property", () => {
+      const schema: GraphQLSchema = loadSchema(schemaSDL);
+
+      const type = schema.getTypeMap()["Dog"] as ObjectWithMeta;
+      expect(type._apolloUniqueKeyGroup).toBeUndefined();
+
+      const iface = schema.getTypeMap()["Animal"] as ObjectWithMeta;
+      expect(iface._apolloUniqueKeyGroup).toBeUndefined();
+    });
+  });
+
+  describe("on interface with keyByInterface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    type Dog implements Animal {
+      id: ID!
+      species: String!
+    }
+    `;
+
+    it("should set _apolloUniqueKeyGroup property to the interface name", () => {
+      const schema: GraphQLSchema = loadSchema(schemaSDL);
+
+      const type = schema.getTypeMap()["Dog"] as ObjectWithMeta;
+      expect(type._apolloKeyFields).toEqual(["id"]);
+      expect(type._apolloUniqueKeyGroup).toBe("Animal");
+
+      const iface = schema.getTypeMap()["Animal"] as ObjectWithMeta;
+      expect(iface._apolloKeyFields).toEqual(["id"]);
+      expect(iface._apolloUniqueKeyGroup).toBe("Animal");
+    });
+  });
+
+  describe("on interface with keyByInterface false", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: false) {
+      id: ID!
+    }
+
+    type Dog implements Animal @typePolicy(keyFields: "id") {
+      id: ID!
+      species: String!
+    }
+    `;
+
+    it("should not set _apolloUniqueKeyGroup property", () => {
+      const schema: GraphQLSchema = loadSchema(schemaSDL);
+
+      const type = schema.getTypeMap()["Dog"] as ObjectWithMeta;
+      expect(type._apolloKeyFields).toEqual(["id"]);
+      expect(type._apolloUniqueKeyGroup).toBeUndefined();
+    });
+  });
+
+  describe("on interface extension with keyByInterface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal {
+      id: ID!
+    }
+
+    type Dog implements Animal {
+      id: ID!
+      species: String!
+    }
+
+    extend interface Animal @typePolicy(keyFields: "id", keyByInterface: true)
+    `;
+
+    it("should set _apolloUniqueKeyGroup property to the interface name", () => {
+      const schema: GraphQLSchema = loadSchema(schemaSDL);
+
+      const type = schema.getTypeMap()["Dog"] as ObjectWithMeta;
+      expect(type._apolloUniqueKeyGroup).toBe("Animal");
+    });
+  });
+
+  describe("on interface with keyByInterface inherited through another interface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Node @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    interface Animal implements Node {
+      id: ID!
+    }
+
+    type Dog implements Animal & Node {
+      id: ID!
+      species: String!
+    }
+    `;
+
+    it("should set _apolloUniqueKeyGroup property to the declaring interface name", () => {
+      const schema: GraphQLSchema = loadSchema(schemaSDL);
+
+      const type = schema.getTypeMap()["Dog"] as ObjectWithMeta;
+      expect(type._apolloUniqueKeyGroup).toBe("Node");
+
+      const iface = schema.getTypeMap()["Animal"] as ObjectWithMeta;
+      expect(iface._apolloUniqueKeyGroup).toBe("Node");
     });
   });
 
@@ -405,6 +533,146 @@ describe("given SDL with invalid typePolicy", () => {
           new Source(schemaSDL, "Test Schema", { line: 1, column: 1 }),
         ])
       ).toThrow(GraphQLError);
+    });
+  });
+
+  describe("with keyByInterface on object", () => {
+    const schemaSDL: string = `
+    type Query {
+      allRectangles: [Rectangle!]
+    }
+
+    type Rectangle @typePolicy(keyFields: "width", keyByInterface: true) {
+      width: Int!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'The "keyByInterface" argument of @typePolicy is only valid on an interface, but was used on object "Rectangle".'
+      );
+    });
+  });
+
+  describe("with keyByInterface on object implementing an interface with keyByInterface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    type Dog implements Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'The "keyByInterface" argument of @typePolicy is only valid on an interface, but was used on object "Dog".'
+      );
+    });
+  });
+
+  describe("with interfaces with keyByInterface conflicting on key group", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    interface Domesticated @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    type Dog implements Animal & Domesticated {
+      id: ID!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'Type "Dog" inherits conflicting @typePolicy directives from interfaces "Animal" and "Domesticated".'
+      );
+    });
+  });
+
+  describe("with interfaces conflicting on keyByInterface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    interface Domesticated @typePolicy(keyFields: "id") {
+      id: ID!
+    }
+
+    type Dog implements Animal & Domesticated {
+      id: ID!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'Type "Dog" inherits conflicting @typePolicy directives from interfaces "Animal" and "Domesticated".'
+      );
+    });
+  });
+
+  describe("with policy on type and keyByInterface on interface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    type Dog implements Animal @typePolicy(keyFields: "id") {
+      id: ID!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'Type "Dog" has a @typePolicy directive which conflicts with the @typePolicy directive on interface "Animal".'
+      );
+    });
+  });
+
+  describe("with keyByInterface on interface implementing an interface with keyByInterface", () => {
+    const schemaSDL: string = `
+    type Query {
+      allAnimals: [Animal!]
+    }
+
+    interface Node @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    interface Animal implements Node @typePolicy(keyFields: "id", keyByInterface: true) {
+      id: ID!
+    }
+
+    type Dog implements Animal & Node {
+      id: ID!
+    }
+    `;
+
+    it("should throw", () => {
+      expect(() => loadSchema(schemaSDL)).toThrow(
+        'Type "Animal" has a @typePolicy directive which conflicts with the @typePolicy directive on interface "Node".'
+      );
     });
   });
 

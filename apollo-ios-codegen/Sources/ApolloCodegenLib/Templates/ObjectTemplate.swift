@@ -21,8 +21,17 @@ struct ObjectTemplate: TemplateRenderer {
     \(config.nonisolatedModifier)static let \(graphqlObject.render(as: .typename())) = \(TemplateConstants.ApolloAPITargetName).Object(
       typename: "\(graphqlObject.name.schemaName)\",
       implementedInterfaces: \(ImplementedInterfacesTemplate()),
-      keyFields: \(KeyFieldsTemplate())
+      keyFields: \(KeyFieldsTemplate())\(UniqueKeyGroupTemplate())
     )
+    """
+  }
+
+  private func UniqueKeyGroupTemplate() -> TemplateString {
+    guard let uniqueKeyGroup = graphqlObject.uniqueKeyGroup else { return "" }
+
+    return """
+    ,
+    uniqueKeyGroup: "\(uniqueKeyGroup)"
     """
   }
   

@@ -11,10 +11,13 @@ public struct Object: Hashable, Sendable {
   ///   - typename: The name of the type.
   ///   - implementedInterfaces: A list of the interfaces implemented by the type.
   ///   - keyFields: A list of field names that are used to uniquely identify an instance of this type.
+  ///   - uniqueKeyGroup: The group the cache keys of this type are prefixed with, in place of
+  ///   its `typename`.
   public init(
     typename: String,
     implementedInterfaces: [Interface],
-    keyFields: [String]? = nil
+    keyFields: [String]? = nil,
+    uniqueKeyGroup: String? = nil
   ) {
     self.typename = typename
     self._implementedInterfaces = implementedInterfaces
@@ -23,6 +26,7 @@ public struct Object: Hashable, Sendable {
     } else {
       self.keyFields = nil
     }
+    self.uniqueKeyGroup = uniqueKeyGroup
   }
 
   private let _implementedInterfaces: [Interface]
@@ -43,6 +47,13 @@ public struct Object: Hashable, Sendable {
   ///
   /// This is set by adding a `@typePolicy` directive to the schema.
   public let keyFields: [String]?
+
+  /// The group the cache keys of this object are prefixed with, in place of its ``typename``.
+  ///
+  /// This is set to the name of an interface when the object inherits its ``keyFields`` from a
+  /// `@typePolicy` directive with `keyByInterface: true` on that interface. Objects in the same
+  /// group share one set of cache keys, so their key field values must be unique across the group.
+  public let uniqueKeyGroup: String?
 
   /// A helper function to determine if the receiver implements a given ``Interface`` Type.
   ///

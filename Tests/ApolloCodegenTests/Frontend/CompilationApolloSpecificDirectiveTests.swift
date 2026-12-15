@@ -409,4 +409,63 @@ class CompilationApolloSpecificDirectiveTests: XCTestCase {
     ]))
   }
 
+  // MARK: @typePolicy Tests
+
+  func test__compile__givenInterfaceTypePolicyWithKeyByInterface_setsUniqueKeyGroupOnInterfaceAndImplementingObjects() async throws {
+    schemaSDL = """
+      type Query {
+        allAnimals: [Animal!]
+        allPlants: [Plant!]
+      }
+
+      interface Animal @typePolicy(keyFields: "id", keyByInterface: true) {
+        id: ID!
+      }
+
+      type Dog implements Animal {
+        id: ID!
+      }
+
+      interface Plant @typePolicy(keyFields: "id") {
+        id: ID!
+      }
+
+      type Tree implements Plant {
+        id: ID!
+      }
+      """
+
+    document = """
+      query Test {
+        allAnimals {
+          ... on Dog {
+            id
+          }
+        }
+        allPlants {
+          ... on Tree {
+            id
+          }
+        }
+      }
+      """
+
+    let compilationResult = try await compileFrontend()
+    let types = Dictionary(
+      uniqueKeysWithValues: compilationResult.referencedTypes.map { ($0.name.schemaName, $0) }
+    )
+
+    let animal = try XCTUnwrap(types["Animal"] as? GraphQLInterfaceType)
+    let dog = try XCTUnwrap(types["Dog"] as? GraphQLObjectType)
+    let plant = try XCTUnwrap(types["Plant"] as? GraphQLInterfaceType)
+    let tree = try XCTUnwrap(types["Tree"] as? GraphQLObjectType)
+
+    expect(animal.uniqueKeyGroup).to(equal("Animal"))
+    expect(dog.keyFields).to(equal(["id"]))
+    expect(dog.uniqueKeyGroup).to(equal("Animal"))
+    expect(plant.uniqueKeyGroup).to(beNil())
+    expect(tree.keyFields).to(equal(["id"]))
+    expect(tree.uniqueKeyGroup).to(beNil())
+  }
+
 }

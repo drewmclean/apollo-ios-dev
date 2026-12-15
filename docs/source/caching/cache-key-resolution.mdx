@@ -30,13 +30,13 @@ To declare a type policy, extend the type with the `@typePolicy` directive in a 
 
 ### Key fields
 
-The `@typePolicy` directive has a single `keyFields` argument, which takes a string indicating the fields used to determine a type's cache key.
+The `@typePolicy` directive's `keyFields` argument takes a string indicating the fields used to determine a type's cache key.
 
 ```graphql title="typePolicies.graphqls" showLineNumbers=false
 extend type Book @typePolicy(keyFields: "id")
 ```
 
-If you add the above schema extension file , Apollo iOS resolves the cache key for all objects with a `__typename` of `"Book"` by using the value of their `id` field. The concrete type of the object is always prepended to the cache key. This means that a `Book` object with an `id` of `456` will resolve to have a cache key of `Book:456`.
+If you add the above schema extension file , Apollo iOS resolves the cache key for all objects with a `__typename` of `"Book"` by using the value of their `id` field. The concrete type of the object is prepended to the cache key, unless the key fields come from an interface [keyed by interface](#keying-implementing-types-by-interface). This means that a `Book` object with an `id` of `456` will resolve to have a cache key of `Book:456`.
 
 <Note>
 
@@ -67,6 +67,22 @@ extend interface Node @typePolicy(keyFields: "id")
 Overriding type policies is not currently supported. If an object type has a `@typePolicy`, it must match any type policies of any interfaces the object type implements.
 
 </Note>
+
+### Keying implementing types by interface
+
+By default, an object keyed by an interface's type policy still gets its concrete type in its cache key: a `Book` with an `id` of `456` is `Book:456`, and a `Magazine` with the same `id` is `Magazine:456`. If your key fields are unique across every type that implements the interface, set `keyByInterface: true` to key all of them by the interface's name instead:
+
+```graphql title="extra.graphqls"
+extend interface Node @typePolicy(keyFields: "id", keyByInterface: true)
+```
+
+Every object implementing `Node` now resolves to a cache key such as `Node:456`, whatever its concrete type. A [field policy](#the-fieldpolicy-directive) on a field that returns `Node`, or any type implementing it, resolves to the same key, so it finds the object without knowing its concrete type.
+
+This also applies to types that implement `Node` through another interface. In that case, the cache key uses the name of the interface that declares `keyByInterface`.
+
+`keyByInterface` can only be used on interface types. Code generation fails with a validation error if a type that inherits `keyByInterface` also inherits a type policy from any other interface, including another interface with `keyByInterface`, or declares its own `@typePolicy` in its type definition.
+
+A `@typePolicy` added to the type in a schema extension (`extend type Dog @typePolicy(keyFields: "id")`) is not checked against the policies the type inherits. It replaces them, so that type is keyed by its own name (`Dog:456`) instead of the interface's.
 
 ## Caveats and limitations
 
@@ -101,7 +117,7 @@ Apollo iOS uses a field policy only for argument values that your app has not fe
 
 ### Directive usage
 
-The `@fieldPolicy` directive has two arguments: `forField` and `keyArgs`. Use `forField` to provide the name of the field you're adding the policy to. Use `keyArgs` to specify which input arguments of that field to use for resolving cache keys and in what order. The format of the resolved cache key is the same as with `@typePolicy`: `{type name}:{value}`. When multiple key arguments are present, they are joined with a `+` separator.
+The `@fieldPolicy` directive has two arguments: `forField` and `keyArgs`. Use `forField` to provide the name of the field you're adding the policy to. Use `keyArgs` to specify which input arguments of that field to use for resolving cache keys and in what order. The format of the resolved cache key is the same as with `@typePolicy`: `{type name}:{value}`, where the type name is the field's return type, or the interface name if the return type is [keyed by interface](#keying-implementing-types-by-interface). When multiple key arguments are present, they are joined with a `+` separator.
 
 Given a type like this:
 ```graphql

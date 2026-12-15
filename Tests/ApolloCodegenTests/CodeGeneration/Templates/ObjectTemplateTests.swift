@@ -21,6 +21,7 @@ class ObjectTemplateTests: XCTestCase {
     customName: String? = nil,
     interfaces: [GraphQLInterfaceType] = [],
     keyFields: [String] = [],
+    uniqueKeyGroup: String? = nil,
     documentation: String? = nil,
     config: ApolloCodegenConfiguration = .mock()
   ) {
@@ -28,6 +29,7 @@ class ObjectTemplateTests: XCTestCase {
       name,
       interfaces: interfaces,
       keyFields: keyFields,
+      uniqueKeyGroup: uniqueKeyGroup,
       documentation: documentation
     )
     objectType.name.customName = customName
@@ -164,6 +166,66 @@ class ObjectTemplateTests: XCTestCase {
 
     // then
     expect(actual).to(equalLineByLine(expected, atLine: 4, ignoringExtraLines: true))
+  }
+
+  func test_render_givenKeyFieldsWithoutUniqueKeyGroup_doesNotRenderUniqueKeyGroup() {
+    // given
+    buildSubject(keyFields: ["id"])
+
+    let expected = """
+      keyFields: ["id"]
+    )
+    """
+
+    // when
+    let actual = renderSubject()
+
+    // then
+    expect(actual).to(equalLineByLine(expected, atLine: 4))
+  }
+
+  func test_render_givenUniqueKeyGroup_rendersUniqueKeyGroup() {
+    // given
+    buildSubject(
+      interfaces: [GraphQLInterfaceType.mock("Animal")],
+      keyFields: ["id"],
+      uniqueKeyGroup: "Animal"
+    )
+
+    let expected = """
+    static let Dog = ApolloAPI.Object(
+      typename: "Dog",
+      implementedInterfaces: [TestSchema.Interfaces.Animal.self],
+      keyFields: ["id"],
+      uniqueKeyGroup: "Animal"
+    )
+    """
+
+    // when
+    let actual = renderSubject()
+
+    // then
+    expect(actual).to(equalLineByLine(expected))
+  }
+
+  func test_render_givenUniqueKeyGroupAndMultipleKeyFields_rendersUniqueKeyGroup() {
+    // given
+    buildSubject(keyFields: ["id", "species"], uniqueKeyGroup: "Animal")
+
+    let expected = """
+      keyFields: [
+        "id",
+        "species"
+      ],
+      uniqueKeyGroup: "Animal"
+    )
+    """
+
+    // when
+    let actual = renderSubject()
+
+    // then
+    expect(actual).to(equalLineByLine(expected, atLine: 4))
   }
 
   // MARK: Documentation Tests

@@ -2233,6 +2233,198 @@ final class FieldPolicyTests: XCTestCase, CacheDependentTesting, @unchecked Send
     expect(graphQLResult?.data?.heroes.isEmpty) == true
   }
 
+
+  // MARK: - Interface Key Groups
+
+  private enum KeyedByInterface {
+    static let Route = Interface(
+      name: "Route",
+      keyFields: ["id"],
+      implementingObjects: ["BikeRoute"],
+      uniqueKeyGroup: "Route"
+    )
+    static let BikeRoute = Object(
+      typename: "BikeRoute",
+      implementedInterfaces: [Route],
+      keyFields: ["id"],
+      uniqueKeyGroup: "Route"
+    )
+  }
+
+  private enum KeyedByType {
+    static let Route = Interface(name: "Route", keyFields: ["id"], implementingObjects: ["BikeRoute"])
+    static let BikeRoute = Object(typename: "BikeRoute", implementedInterfaces: [Route], keyFields: ["id"])
+  }
+
+  private func stubObjectType(_ object: Object) async {
+    await FieldPolicySchemaMetadata.stub_objectTypeForTypeName { typename in
+      typename == object.typename ? object : Object(typename: typename, implementedInterfaces: [])
+    }
+  }
+
+  func test_fieldPolicy__givenInterfaceKeyedByInterface_readsObjectWrittenThroughConcreteTypedField_throughInterfaceTypedField() async throws {
+    class BikeRouteSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("bikeRoute", BikeRoute.self, arguments: ["id": .variable("id")])
+      ]}
+
+      class BikeRoute: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByInterface.BikeRoute }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+      }
+    }
+
+    class RouteSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("route", Route?.self, arguments: ["id": .variable("id")], fieldPolicy: .init(keyArgs: ["id"]))
+      ]}
+      var route: Route? { __data["route"] }
+
+      class Route: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByInterface.Route }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+        var name: String { __data["name"] }
+      }
+    }
+
+    await stubObjectType(KeyedByInterface.BikeRoute)
+
+    let writeQuery = MockQuery<BikeRouteSelectionSet>()
+    writeQuery.__variables = ["id": "1"]
+    try await fetchFromServer(writeQuery, response: [
+      "data": ["bikeRoute": ["__typename": "BikeRoute", "id": "1", "name": "Ridge Loop"]]
+    ])
+
+    let readQuery = MockQuery<RouteSelectionSet>()
+    readQuery.__variables = ["id": "1"]
+    let graphQLResult = try await client.fetch(query: readQuery, cachePolicy: .cacheOnly)
+
+    expect(graphQLResult?.source) == .cache
+    expect(graphQLResult?.data?.route?.name) == "Ridge Loop"
+  }
+
+  func test_fieldPolicy__givenInterfaceKeyedByInterface_readsObjectWrittenThroughInterfaceTypedField_throughConcreteTypedField() async throws {
+    class RoutesSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("routes", [Route].self)
+      ]}
+
+      class Route: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByInterface.Route }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+      }
+    }
+
+    class BikeRouteSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("bikeRoute", BikeRoute?.self, arguments: ["id": .variable("id")], fieldPolicy: .init(keyArgs: ["id"]))
+      ]}
+      var bikeRoute: BikeRoute? { __data["bikeRoute"] }
+
+      class BikeRoute: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByInterface.BikeRoute }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+        var name: String { __data["name"] }
+      }
+    }
+
+    await stubObjectType(KeyedByInterface.BikeRoute)
+
+    try await fetchFromServer(MockQuery<RoutesSelectionSet>(), response: [
+      "data": ["routes": [["__typename": "BikeRoute", "id": "1", "name": "Ridge Loop"]]]
+    ])
+
+    let readQuery = MockQuery<BikeRouteSelectionSet>()
+    readQuery.__variables = ["id": "1"]
+    let graphQLResult = try await client.fetch(query: readQuery, cachePolicy: .cacheOnly)
+
+    expect(graphQLResult?.source) == .cache
+    expect(graphQLResult?.data?.bikeRoute?.name) == "Ridge Loop"
+  }
+
+  func test_fieldPolicy__givenInterfaceKeyedByType_keysObjectByConcreteType() async throws {
+    class RoutesSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("routes", [Route].self)
+      ]}
+
+      class Route: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByType.Route }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+      }
+    }
+
+    class BikeRouteSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("bikeRoute", BikeRoute?.self, arguments: ["id": .variable("id")], fieldPolicy: .init(keyArgs: ["id"]))
+      ]}
+      var bikeRoute: BikeRoute? { __data["bikeRoute"] }
+
+      class BikeRoute: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByType.BikeRoute }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+        var name: String { __data["name"] }
+      }
+    }
+
+    class RouteSelectionSet: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+      override class var __selections: [Selection] { [
+        .field("route", Route?.self, arguments: ["id": .variable("id")], fieldPolicy: .init(keyArgs: ["id"]))
+      ]}
+
+      class Route: AbstractMockSelectionSet<NoFragments, FieldPolicySchemaMetadata>, @unchecked Sendable {
+        override class var __parentType: any ParentType { KeyedByType.Route }
+        override class var __selections: [Selection] { [
+          .field("__typename", String.self),
+          .field("id", String.self),
+          .field("name", String.self)
+        ]}
+      }
+    }
+
+    await stubObjectType(KeyedByType.BikeRoute)
+
+    try await fetchFromServer(MockQuery<RoutesSelectionSet>(), response: [
+      "data": ["routes": [["__typename": "BikeRoute", "id": "1", "name": "Ridge Loop"]]]
+    ])
+
+    let bikeRouteQuery = MockQuery<BikeRouteSelectionSet>()
+    bikeRouteQuery.__variables = ["id": "1"]
+    let bikeRouteResult = try await client.fetch(query: bikeRouteQuery, cachePolicy: .cacheOnly)
+
+    expect(bikeRouteResult?.data?.bikeRoute?.name) == "Ridge Loop"
+
+    let routeQuery = MockQuery<RouteSelectionSet>()
+    routeQuery.__variables = ["id": "1"]
+    let routeResult = try await client.fetch(query: routeQuery, cachePolicy: .cacheOnly)
+
+    expect(routeResult).to(beNil())
+  }
+
 }
 
 class FieldPolicySchemaMetadata: SchemaMetadata {

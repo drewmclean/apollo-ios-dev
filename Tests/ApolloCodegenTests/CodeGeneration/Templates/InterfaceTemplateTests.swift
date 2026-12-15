@@ -20,6 +20,7 @@ class InterfaceTemplateTests: XCTestCase {
     customName: String? = nil,
     documentation: String? = nil,
     keyFields: [String] = [],
+    uniqueKeyGroup: String? = nil,
     implementingObjects: [GraphQLObjectType] = [],
     config: ApolloCodegenConfiguration = .mock()
   ) {
@@ -27,6 +28,7 @@ class InterfaceTemplateTests: XCTestCase {
       name,
       fields: [:],
       keyFields: keyFields,
+      uniqueKeyGroup: uniqueKeyGroup,
       interfaces: [],
       implementingObjects: implementingObjects,
       documentation: documentation
@@ -189,6 +191,31 @@ class InterfaceTemplateTests: XCTestCase {
     expect(actual).to(equalLineByLine(expected))
   }
   
+  func test__render__givenInterface_withUniqueKeyGroup_shouldRenderUniqueKeyGroup() throws {
+    // given
+    buildSubject(
+      name: "Node",
+      keyFields: ["id"],
+      uniqueKeyGroup: "Node",
+      implementingObjects: [GraphQLObjectType.mock("MyObject")]
+    )
+
+    let expected = """
+    static let Node = ApolloAPI.Interface(
+      name: "Node",
+      keyFields: ["id"],
+      implementingObjects: ["MyObject"],
+      uniqueKeyGroup: "Node"
+    )
+    """
+
+    // when
+    let actual = renderSubject()
+
+    // then
+    expect(actual).to(equalLineByLine(expected))
+  }
+
   // MARK: - Implementing Objects Tests
   
   func test__render__givenInterface_withOneImplementingObject_shouldRenderSingleLineArray() throws {
